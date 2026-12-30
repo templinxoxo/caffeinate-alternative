@@ -35,6 +35,8 @@ func TestBrewGoesThroughEveryPhase(t *testing.T) {
 	session.press(enter)
 	session.assertShows("Drawing down")
 	session.waitBrewClock(time.Second)
+	session.assertShows("Draw down finished")
+	session.press(enter)
 	session.assertShows("Ready to decant")
 	session.press(enter)
 	session.assertShows("Ready to serve")
@@ -53,7 +55,7 @@ func TestAShortPourCanBeToppedUpUntilDecanting(t *testing.T) {
 	session.waitBrewClock(20 * time.Second)
 	session.press(space)
 	session.waitBrewClock(30 * time.Second)
-	session.assertShows("Ready to decant", "150 g")
+	session.assertShows("Draw down finished", "150 g")
 	session.press(space)
 	session.waitBrewClock(10 * time.Second)
 	session.press(space)
@@ -66,11 +68,44 @@ func TestOnePourCanBeDecantedOnceItHasDrawnDown(t *testing.T) {
 	session.waitBrewClock(60 * time.Second)
 	session.press(space, enter)
 	session.assertShows("Blooming")
-	session.assertDoesNotShow("decant")
+	session.assertDoesNotShow("take it off")
 	session.waitBrewClock(30 * time.Second)
-	session.assertShows("Blooming", "enter  decant")
+	session.assertShows("Blooming", "enter  take it off")
 	session.press(enter)
-	session.assertShows("Ready to serve")
+	session.assertShows("Ready to decant")
+}
+
+func TestNoWaterGoesInOnceTheDripperIsOff(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter, enter)
+	session.pour()
+	session.press(enter, space)
+	session.assertShows("Ready to decant", "300 g")
+	session.assertDoesNotShow("Clock", "Flow")
+}
+
+func TestTheBloomIsFullUntilItIsTimeToPourAgain(t *testing.T) {
+	const fullDome, flatDome = ".' o O '.", "_.-'''-._"
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter, enter, space)
+	session.assertShows(fullDome)
+	session.waitBrewClock(10 * time.Second)
+	session.press(space)
+	session.assertShows(fullDome)
+	session.waitBrewClock(19 * time.Second)
+	session.assertShows("0:29", fullDome)
+	session.waitBrewClock(time.Second)
+	session.assertShows("0:30", flatDome)
+	session.assertDoesNotShow(fullDome)
+}
+
+func TestTheKettleBaseStaysRightOfTheDripper(t *testing.T) {
+	const dripperAndBase = "'---------'           [__________(o)__]"
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter, enter)
+	session.assertShows(dripperAndBase)
+	session.press(space)
+	session.assertShows(dripperAndBase)
 }
 
 func TestTheClockWaitsForTheFirstPour(t *testing.T) {
@@ -115,7 +150,7 @@ func TestSameBrewClockTimesGiveTheSameCupAtBothSpeeds(t *testing.T) {
 		session.waitBrewClock(12 * time.Second) // 60 g, ends at 3:21: 7 points
 		session.press(space)
 		session.waitBrewClock(30 * time.Second)
-		session.press(enter, enter)
+		session.press(enter, enter, enter)
 		session.assertAwake()
 		// 360 g is a strength of 5: 10 points. 100 - 10 - 10 - 7 - 10, too low for a bonus.
 		session.assertShows("Score 63", "weak, sour, bitter")

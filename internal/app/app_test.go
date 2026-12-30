@@ -153,6 +153,8 @@ func TestEveryScreenFitsIn80x24(t *testing.T) {
 	session.press(enter)
 	session.assertFits()
 	session.press(enter)
+	session.assertFits()
+	session.press(enter)
 	session.assertAwake()
 	session.assertFits()
 }
@@ -272,7 +274,7 @@ func (session *session) pour() {
 
 func (session *session) pourAndServe() {
 	session.pour()
-	session.press(enter, enter)
+	session.press(enter, enter, enter)
 }
 
 // waitBrewClock waits until the brew clock has moved by elapsed.

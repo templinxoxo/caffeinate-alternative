@@ -153,9 +153,9 @@ func (model Model) pressBrewKey(key string) Model {
 	clock := model.brewClock()
 	phase := model.brew.phase(clock)
 	switch {
-	case key == "up" && phase <= readyToDecant:
+	case key == "up" && phase <= drawdownFinished:
 		model.brew = model.brew.changeFlow(1, clock)
-	case key == "down" && phase <= readyToDecant:
+	case key == "down" && phase <= drawdownFinished:
 		model.brew = model.brew.changeFlow(-1, clock)
 	case key == "space" && phase == readyToPour:
 		model.firstPourAt = model.now()
@@ -164,7 +164,9 @@ func (model Model) pressBrewKey(key string) Model {
 		model.brew = model.brew.startPour(clock)
 	case key == "space" && phase.pouring():
 		model.brew = model.brew.stopPour(clock)
-	case key == "enter" && phase <= readyToDecant && model.brew.drawnDown(clock):
+	case key == "enter" && phase <= drawdownFinished && model.brew.drawnDown(clock):
+		model.brew.dripperOff = true
+	case key == "enter" && phase == readyToDecant:
 		model.brew.decanted = true
 	case key == "enter" && phase == readyToServe:
 		model.brewing = false

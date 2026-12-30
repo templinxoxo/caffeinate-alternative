@@ -8,111 +8,151 @@ import (
 )
 
 const readyArt = `
-      ____
-     /____\ __
-    |      |  \
-    |      |__/
-    |______|
 
-             \           /
-              \ . . . . /_
-               \ . . . /  )
-                \ . . /__/
-               __\___/__
-              |         |
-              |         |
-              '---------'`
+
+
+
+
+
+
+ \           /                 _=_
+  \ . . . . /_       _      .-------.
+   \ . . . /  )       \     |       |---.
+    \ . . /__/         \    /       \    \
+   __\___/__            \  /         \    \
+  |         |            \/           \
+  |         |            /_____________\
+  '---------'           [__________(o)__]`
 
 const pouringBloomArt = `
-     .-------.
-    /         \____
-   |  ~ ~ ~ ~   __ \
-    \__________/  \ \
-                   '.
-                  :
-             \    :      /
-              \ . : . . /_
-               \ . . . /  )
-                \ . . /__/
-               __\___/__
-              |         |
-              |         |
-              '---------'`
+                        _=.
+                   _.-''  _\  .---.
+                   \__.-''  \-'    \
+                   |         \      \
+       .--._        \         \
+     .-:-.  '-._     \         \
+    .' o O '.   '-.___\     _.-'
+ \ O  o  o O /        \_.-''
+  \ o . O . /_
+   \ . . . /  )
+    \ . . /__/
+   __\___/__
+  |         |
+  |         |
+  '---------'           [__________(o)__]`
 
 const bloomingArt = `
-                 )  )
-                (  (
-                 )  )
 
-                .-'-.
-              .' o O '.
-             \ O  o  o  /
-              \ o . O . /_
-               \ . . . /  )
-                \ . . /__/
-               __\___/__
-              |    .    |
-              |    .    |
-              '---------'`
+     )  )
+      (  (
+     )  )
+
+     .-'-.
+    .' o O '.
+ \ O  o  o O /                 _=_
+  \ o . O . /_       _      .-------.
+   \ . . . /  )       \     |       |---.
+    \ . . /__/         \    /       \    \
+   __\___/__            \  /         \    \
+  |    .    |            \/           \
+  |    .    |            /_____________\
+  '---------'           [__________(o)__]`
+
+const settledBloomArt = `
+
+
+
+
+
+
+
+ \ _.-'''-._ /                 _=_
+  \ . o . . /_       _      .-------.
+   \ . . . /  )       \     |       |---.
+    \ . . /__/         \    /       \    \
+   __\___/__            \  /         \    \
+  |    .    |            \/           \
+  |    .    |            /_____________\
+  '---------'           [__________(o)__]`
 
 const pouringRestArt = `
-     .-------.
-    /         \____
-   |  ~ ~ ~ ~   __ \
-    \__________/  \ \
-                   '.
-                  :
-             \~~~~:~~~~~~/
-              \~~~:~~~~/_
-               \ . . . /  )
-                \ . . /__/
-               __\___/__
-              |    :    |
-              |~~~~~~~~~|
-              '---------'`
+                        _=.
+                   _.-''  _\  .---.
+                   \__.-''  \-'    \
+                   |         \      \
+       .--._        \         \
+       :    '-._     \         \
+       :        '-.___\     _.-'
+ \~~~~~:~~~~~/        \_.-''
+  \~~~~:~~~~/_
+   \ . . . /  )
+    \ . . /__/
+   __\___/__
+  |    :    |
+  |~~~~~~~~~|
+  '---------'           [__________(o)__]`
 
 const drawingDownArt = `
 
 
 
-                 (  (
-                  )  )
-             \           /
-              \         /_
-               \~~~~~~~/  )
-                \ . . /__/
-               __\___/__
-              |    :    |
-              |~~~~:~~~~|
-              '---------'`
+
+      (  (
+       )  )
+
+ \           /                 _=_
+  \         /_       _      .-------.
+   \~~~~~~~/  )       \     |       |---.
+    \ . . /__/         \    /       \    \
+   __\___/__            \  /         \    \
+  |    :    |            \/           \
+  |~~~~:~~~~|            /_____________\
+  '---------'           [__________(o)__]`
+
+const drawdownFinishedArt = `
+
+
+
+
+
+
+
+ \           /                 _=_
+  \         /_       _      .-------.
+   \       /  )       \     |       |---.
+    \.:.:./__/         \    /       \    \
+   __\___/__            \  /         \    \
+  |~~~~~~~~~|            \/           \
+  |         |            /_____________\
+  '---------'           [__________(o)__]`
 
 const decantingArt = `
 
-          .-------.
-         /  ~ ~ ~ /\__
-        /~ ~ ~ ~ /   _)
-       '-------./
-                :
-                :
-              ( : (
-           .----:----.
-           |~~~~~~~~~|]
-           |         |
-           '---------'
-          '-----------'`
+                .-------.
+               /  ~ ~ ~ /\__
+              /~ ~ ~ ~ /   _)
+             '-------./
+                      :
+                      :
+                    ( : (
+                 .----:----.
+                 |~~~~~~~~~|]
+                 |         |
+                 '---------'
+                '-----------'`
 
 const servingArt = `
 
-                         ) )
-                        ( (
-     .-----------.    .------.
-     |  --   --  |    |~~~~~~|]
-     |     o     | <- |      |
-     |           |    '------'
-     '-----------'
-    / . . . . . . \
-   / . . [__] . .  \
-  '-----------------'
+                               ) )
+                              ( (
+           .-----------.    .------.
+           |  --   --  |    |~~~~~~|]
+           |     o     | <- |      |
+           |           |    '------'
+           '-----------'
+          / . . . . . . \
+         / . . [__] . .  \
+        '-----------------'
 
 `
 
@@ -147,10 +187,15 @@ var phaseScreens = [phaseCount]phaseScreen{
 		"Watch it drip, or pour more.",
 		"space  pour more    up/down  flow    esc  throw it away    q  quit",
 	},
+	drawdownFinished: {
+		"Draw down finished", drawdownFinishedArt,
+		"The dripper is empty.",
+		"enter  take it off    space  pour more    esc  throw it away    q  quit",
+	},
 	readyToDecant: {
 		"Ready to decant", decantingArt,
-		"The dripper is empty. Into the good cup.",
-		"enter  decant    space  pour more    esc  throw it away    q  quit",
+		"Into the good cup.",
+		"enter  decant    esc  throw it away    q  quit",
 	},
 	readyToServe: {
 		"Ready to serve", servingArt,
@@ -162,12 +207,14 @@ var phaseScreens = [phaseCount]phaseScreen{
 func brewScreen(brew brew, clock time.Duration, macStatus string) string {
 	phase := brew.phase(clock)
 	screen := phaseScreens[phase]
-	keys := screen.keys
+	if phase == blooming && clock.Seconds() >= brew.recipe.Brewer.Pouring.ShortestBloomSeconds {
+		screen.art = settledBloomArt
+	}
 	if phase == blooming && brew.drawnDown(clock) {
-		keys = "space  pour the rest    enter  decant    esc  throw it away    q  quit"
+		screen.keys = "space  pour the rest    enter  take it off    esc  throw it away    q  quit"
 	}
 	// One size for every phase stops the screen from jumping between them.
-	art := lipgloss.NewStyle().Width(32).Height(15).Render(screen.art)
+	art := lipgloss.NewStyle().Width(44).Height(15).Render(screen.art)
 	return lipgloss.JoinVertical(lipgloss.Center,
 		loud.Render(screen.title),
 		art,
@@ -177,14 +224,14 @@ func brewScreen(brew brew, clock time.Duration, macStatus string) string {
 		screen.advice,
 		"",
 		macStatus,
-		quiet.Render(keys),
+		quiet.Render(screen.keys),
 	)
 }
 
-// readings shows only the scale once the coffee is decanted.
+// readings shows only the scale once the dripper is off.
 func readings(brew brew, clock time.Duration) string {
 	scale := fmt.Sprintf("Scale %3.0f g", brew.scaleReading(clock))
-	if brew.decanted {
+	if brew.dripperOff {
 		return scale
 	}
 	return fmt.Sprintf("Coffee %g g    %s    Clock %s    Flow %2.0f g/s",

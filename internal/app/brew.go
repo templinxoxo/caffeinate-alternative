@@ -22,6 +22,7 @@ const (
 	blooming
 	pouringRest
 	drawingDown
+	drawdownFinished
 	readyToDecant
 	readyToServe
 	phaseCount
@@ -33,7 +34,7 @@ func (phase phase) pouring() bool {
 
 // waitingForWater is true when a new pour can follow an earlier one.
 func (phase phase) waitingForWater() bool {
-	return phase == blooming || phase == drawingDown || phase == readyToDecant
+	return phase == blooming || phase == drawingDown || phase == drawdownFinished
 }
 
 // brew is one V60 on the scale. Its methods take the time on the brew clock,
@@ -50,7 +51,8 @@ type brew struct {
 	waterBefore float64
 	measuredAt  time.Duration
 
-	decanted bool
+	dripperOff bool
+	decanted   bool
 }
 
 func newBrew(recipe judging.Recipe) brew {
@@ -67,10 +69,12 @@ func (brew brew) phase(clock time.Duration) phase {
 		return pouringRest
 	case brew.decanted:
 		return readyToServe
+	case brew.dripperOff:
+		return readyToDecant
 	case len(brew.pours) == 1:
 		return blooming
 	case brew.drawnDown(clock):
-		return readyToDecant
+		return drawdownFinished
 	}
 	return drawingDown
 }
