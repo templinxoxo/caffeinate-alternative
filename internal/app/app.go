@@ -19,6 +19,8 @@ const (
 	minimumHeight = 24
 
 	tickInterval = 250 * time.Millisecond
+	// brewTickInterval keeps the scale moving about a gram at a time.
+	brewTickInterval = 50 * time.Millisecond
 )
 
 // WearOffSpeed is how many times faster than normal caffeine wears off.
@@ -27,6 +29,14 @@ type WearOffSpeed float64
 const (
 	NormalSpeed      WearOffSpeed = 1
 	FastForwardSpeed WearOffSpeed = 60
+)
+
+// BrewSpeed is how many times faster than normal the brew clock runs.
+type BrewSpeed int
+
+const (
+	RealtimeBrew BrewSpeed = 1
+	QuickBrew    BrewSpeed = 4
 )
 
 // KeepAwake holds the real Mac and its display awake between Start and Stop.
@@ -49,6 +59,7 @@ type Model struct {
 	keepAwake    KeepAwake
 	now          func() time.Time
 	wearOffSpeed WearOffSpeed
+	brewSpeed    BrewSpeed
 
 	awake            bool
 	measuredCaffeine caffeine.Milligrams
@@ -57,6 +68,9 @@ type Model struct {
 
 	setup       setup
 	settingUp   bool
+	brew        brew
+	brewing     bool
+	firstPourAt time.Time
 	lastVerdict judging.Verdict
 
 	width, height int
@@ -64,28 +78,39 @@ type Model struct {
 
 // New returns a session with a sleeping mac that has had no coffee. The
 // menu is what the user can choose from.
-func New(menu catalog.Catalog, keepAwake KeepAwake, now func() time.Time, wearOffSpeed WearOffSpeed) Model {
-	return Model{keepAwake: keepAwake, now: now, wearOffSpeed: wearOffSpeed, measuredAt: now(), setup: newSetup(menu)}
+func New(menu catalog.Catalog, keepAwake KeepAwake, now func() time.Time, wearOffSpeed WearOffSpeed, brewSpeed BrewSpeed) Model {
+	return Model{
+		keepAwake:    keepAwake,
+		now:          now,
+		wearOffSpeed: wearOffSpeed,
+		brewSpeed:    brewSpeed,
+		measuredAt:   now(),
+		setup:        newSetup(menu),
+	}
 }
 
 func (model Model) Init() tea.Cmd {
-	return scheduleTick()
+	return model.scheduleTick()
 }
 
 func (model Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		model.width, model.height = msg.Width, msg.Height
+		// The keys stop working in a small window, so the water stops too.
+		if clock := model.brewClock(); !model.windowFits() && model.brew.phase(clock).pouring() {
+			model.brew = model.brew.stopPour(clock)
+		}
 	case Tick:
-		return model.sleepWhenCaffeineRunsOut(), scheduleTick()
+		return model.sleepWhenCaffeineRunsOut(), model.scheduleTick()
 	case tea.KeyPressMsg:
-		return model.pressKey(msg.String())
+		return model.pressKey(msg.String(), msg.IsRepeat)
 	}
 	return model, nil
 }
 
 // pressKey only lets the user quit while the window is too small to play in.
-func (model Model) pressKey(key string) (tea.Model, tea.Cmd) {
+func (model Model) pressKey(key string, held bool) (tea.Model, tea.Cmd) {
 	switch {
 	case key == "q" || key == "ctrl+c":
 		return model, tea.Quit
@@ -93,6 +118,8 @@ func (model Model) pressKey(key string) (tea.Model, tea.Cmd) {
 		return model, nil
 	case model.settingUp:
 		return model.pressSetupKey(key), nil
+	case model.brewing:
+		return model.pressBrewKey(key, held), nil
 	case key == "space":
 		model.settingUp = true
 	}
@@ -111,16 +138,61 @@ func (model Model) pressSetupKey(key string) Model {
 		model.setup = model.setup.changeSelected(1)
 	case "enter":
 		model.settingUp = false
-		return model.serve(model.setup.recipe())
+		model.brewing = true
+		model.brew = newBrew(model.setup.recipe())
 	case "esc":
 		model.settingUp = false
 	}
 	return model
 }
 
+// pressBrewKey ignores held keys, except for the flow, on terminals that report
+// them.
+func (model Model) pressBrewKey(key string, held bool) Model {
+	clock := model.brewClock()
+	phase := model.brew.phase(clock)
+	switch {
+	case key == "up" && phase <= resting:
+		model.brew = model.brew.changeFlow(1, clock)
+	case key == "down" && phase <= resting:
+		model.brew = model.brew.changeFlow(-1, clock)
+	case held:
+		return model
+	case key == "space" && phase == readyToPour:
+		model.firstPourAt = model.now()
+		model.brew = model.brew.startPour(0)
+	case key == "space" && phase.betweenPours():
+		model.brew = model.brew.startPour(clock)
+	case key == "space" && phase.pouring():
+		model.brew = model.brew.stopPour(clock)
+	case key == "space" && phase == readyToDecant:
+		model.brew.decanted = true
+	case key == "enter" && phase.betweenPours():
+		model.brew.donePouring = true
+	case key == "enter" && phase == readyToServe:
+		model.brewing = false
+		return model.serve(model.brew.recipe, model.brew.pours)
+	case key == "esc" && phase <= resting:
+		model.brewing = false
+		model.settingUp = true
+	}
+	return model
+}
+
+// brewClock is zero until the first pour.
+func (model Model) brewClock() time.Duration {
+	if len(model.brew.pours) == 0 {
+		return 0
+	}
+	return model.now().Sub(model.firstPourAt) * time.Duration(model.brewSpeed)
+}
+
 func (model Model) View() tea.View {
 	view := tea.NewView(lipgloss.Place(model.width, model.height, lipgloss.Center, lipgloss.Center, model.screen()))
 	view.AltScreen = true
+	// Terminals only tell a held space from a new tap when they report both.
+	view.KeyboardEnhancements.ReportEventTypes = true
+	view.KeyboardEnhancements.ReportAllKeysAsEscapeCodes = true
 	view.WindowTitle = "caffeinate-alternative"
 	return view
 }
@@ -136,6 +208,9 @@ func (model Model) screen() string {
 	}
 	if model.settingUp {
 		return setupScreen(model.setup, model.macStatus())
+	}
+	if model.brewing {
+		return brewScreen(model.brew, model.brewClock(), model.macStatus())
 	}
 	if model.awake {
 		return awakeScreen(model.lastVerdict, model.macStatus())
@@ -156,14 +231,14 @@ func (model Model) windowFits() bool {
 
 // serve gives the mac a cup on top of the caffeine it has left. The mac
 // stays as it was when caffeinate does not start.
-func (model Model) serve(recipe judging.Recipe) Model {
+func (model Model) serve(recipe judging.Recipe, pours []judging.Pour) Model {
 	if !model.awake {
 		model.startError = model.keepAwake.Start()
 		if model.startError != nil {
 			return model
 		}
 	}
-	model.lastVerdict = judging.Judge(recipe)
+	model.lastVerdict = judging.Judge(recipe, pours)
 	model.measuredCaffeine = model.caffeineLeft() + model.lastVerdict.Caffeine
 	model.measuredAt = model.now()
 	model.awake = true
@@ -189,8 +264,12 @@ func (model Model) timeAwakeLeft() time.Duration {
 	return time.Duration(float64(model.caffeineLeft().TimeAwake()) / float64(model.wearOffSpeed))
 }
 
-func scheduleTick() tea.Cmd {
-	return tea.Tick(tickInterval, func(time.Time) tea.Msg { return Tick{} })
+func (model Model) scheduleTick() tea.Cmd {
+	interval := tickInterval
+	if model.brewing {
+		interval = brewTickInterval
+	}
+	return tea.Tick(interval, func(time.Time) tea.Msg { return Tick{} })
 }
 
 // formatCountdown rounds up, so 0:00 never shows while time is left.

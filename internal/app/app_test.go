@@ -60,7 +60,7 @@ func TestSecondCupAddsToTheCaffeineLeft(t *testing.T) {
 	session.wait(30 * time.Minute)
 	session.assertShows("78 mg", "28:47")
 	session.serve()
-	session.assertShows("233 mg")
+	session.assertShows("232 mg")
 	if session.keepAwake.starts != 1 {
 		t.Errorf("caffeinate started %d times, want 1", session.keepAwake.starts)
 	}
@@ -75,11 +75,20 @@ func TestHoldingAKeyServesOneCup(t *testing.T) {
 	for range 100 {
 		session.press(enter)
 	}
+	session.assertAsleep()
+	session.pour()
+	for range 100 {
+		session.press(space)
+	}
+	session.assertAsleep()
+	for range 100 {
+		session.press(enter)
+	}
 	session.assertShows("156 mg")
 }
 
 func TestNothingShowsBeforeTheWindowSizeIsKnown(t *testing.T) {
-	model := app.New(loadCatalog(t), &fakeKeepAwake{}, time.Now, app.NormalSpeed)
+	model := app.New(loadCatalog(t), &fakeKeepAwake{}, time.Now, app.NormalSpeed, app.QuickBrew)
 	if screen := model.View().Content; screen != "" {
 		t.Errorf("screen shows %q, want nothing", screen)
 	}
@@ -131,6 +140,26 @@ func TestEveryScreenFitsIn80x24(t *testing.T) {
 		session.assertFits()
 	}
 	session.press(enter)
+	session.assertFits()
+	session.press(space)
+	session.assertFits()
+	session.waitBrewClock(10 * time.Second)
+	session.press(space)
+	session.assertFits()
+	session.waitBrewClock(20 * time.Minute)
+	session.press(space)
+	session.assertFits()
+	session.waitBrewClock(20 * time.Minute)
+	session.press(space)
+	session.assertFits()
+	session.press(enter)
+	session.assertFits()
+	session.waitBrewClock(30 * time.Second)
+	session.assertFits()
+	session.press(space)
+	session.assertFits()
+	session.press(enter)
+	session.assertAwake()
 	session.assertFits()
 	session.press(space)
 	session.assertFits()
@@ -196,12 +225,17 @@ type session struct {
 	t         *testing.T
 	model     tea.Model
 	keepAwake *fakeKeepAwake
+	brewSpeed app.BrewSpeed
 	now       time.Time
 }
 
-func startSession(t *testing.T, speed app.WearOffSpeed) *session {
-	session := &session{t: t, keepAwake: &fakeKeepAwake{}, now: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)}
-	session.model = app.New(loadCatalog(t), session.keepAwake, func() time.Time { return session.now }, speed)
+func startSession(t *testing.T, wearOffSpeed app.WearOffSpeed) *session {
+	return startSessionWithBrewSpeed(t, wearOffSpeed, app.QuickBrew)
+}
+
+func startSessionWithBrewSpeed(t *testing.T, wearOffSpeed app.WearOffSpeed, brewSpeed app.BrewSpeed) *session {
+	session := &session{t: t, keepAwake: &fakeKeepAwake{}, brewSpeed: brewSpeed, now: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)}
+	session.model = app.New(loadCatalog(t), session.keepAwake, func() time.Time { return session.now }, wearOffSpeed, brewSpeed)
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return session
 }
@@ -225,8 +259,34 @@ func (session *session) pressTimes(times int, key rune) {
 	}
 }
 
-// serve serves the recipe that setup opens with.
-func (session *session) serve() { session.press(space, enter) }
+// serve brews the recipe that setup opens with, without pouring faults.
+func (session *session) serve() {
+	session.press(space, enter)
+	session.pourAndServe()
+}
+
+// pour pours 50 g for 18 g of coffee, waits, pours 250 g more and lets it draw
+// down.
+func (session *session) pour() {
+	session.press(space)
+	session.waitBrewClock(10 * time.Second)
+	session.press(space)
+	session.waitBrewClock(30 * time.Second)
+	session.press(space)
+	session.waitBrewClock(50 * time.Second)
+	session.press(space, enter)
+	session.waitBrewClock(30 * time.Second)
+}
+
+func (session *session) pourAndServe() {
+	session.pour()
+	session.press(space, enter)
+}
+
+// waitBrewClock waits until the brew clock has moved by elapsed.
+func (session *session) waitBrewClock(elapsed time.Duration) {
+	session.wait(elapsed / time.Duration(session.brewSpeed))
+}
 
 func (session *session) wait(elapsed time.Duration) {
 	session.now = session.now.Add(elapsed)

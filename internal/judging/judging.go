@@ -5,6 +5,7 @@ package judging
 import (
 	"math"
 	"slices"
+	"time"
 
 	"github.com/templinxoxo/caffeinate-alternative/internal/caffeine"
 	"github.com/templinxoxo/caffeinate-alternative/internal/catalog"
@@ -33,7 +34,8 @@ const (
 	insult = "dishwater. Who hurt you?"
 )
 
-// Recipe is everything chosen before brewing.
+// Recipe is everything chosen before brewing. Water is what the user means to
+// pour.
 type Recipe struct {
 	Bean             catalog.Bean
 	Brewer           catalog.Brewer
@@ -42,6 +44,13 @@ type Recipe struct {
 	WaterTemperature float64 // °C
 	Dose             float64 // grams
 	Water            float64 // grams
+}
+
+// Pour is water going into the brewer without a break. Start and End are on
+// the brew clock, which starts with the first pour.
+type Pour struct {
+	Water      float64 // grams
+	Start, End time.Duration
 }
 
 // Mistake is what went wrong in a brew.
@@ -54,6 +63,11 @@ const (
 	WaterTooHot     Mistake = "water too hot"
 	TooLittleCoffee Mistake = "too little coffee"
 	TooMuchCoffee   Mistake = "too much coffee"
+	BloomTooLight   Mistake = "bloom too light"
+	BloomTooHeavy   Mistake = "bloom too heavy"
+	BloomTooShort   Mistake = "bloom too short"
+	BloomTooLong    Mistake = "bloom too long"
+	PouringTooSlow  Mistake = "pouring too slow"
 )
 
 // Taste is how a mistake shows in the cup.
@@ -81,9 +95,17 @@ type Verdict struct {
 	Caffeine     caffeine.Milligrams
 }
 
-// Judge tastes a brew of the recipe with perfect pouring.
-func Judge(recipe Recipe) Verdict {
-	faults := slices.Concat(grindFaults(recipe), temperatureFaults(recipe), strengthFaults(recipe))
+// Judge tastes a brew of the recipe. It takes at least one pour, and the first
+// is the bloom.
+func Judge(recipe Recipe, pours []Pour) Verdict {
+	faults := slices.Concat(
+		grindFaults(recipe),
+		temperatureFaults(recipe),
+		strengthFaults(recipe, waterPoured(pours)),
+		bloomWeightFaults(recipe, pours[0].Water),
+		bloomTimeFaults(recipe.Brewer.Pouring, bloomTime(pours)),
+		latePouringFaults(recipe.Brewer.Pouring, pours[len(pours)-1].End),
+	)
 	brewScore := scoreWithoutBonus(faults)
 	score := brewScore
 	if score >= bonusFrom {
@@ -134,9 +156,9 @@ func temperatureFaults(recipe Recipe) []Fault {
 	return nil
 }
 
-func strengthFaults(recipe Recipe) []Fault {
+func strengthFaults(recipe Recipe, waterPoured float64) []Fault {
 	// Multiplying first keeps a strength on a limit exact: 21 g in 300 g is 7.
-	strength := recipe.Dose * 100 / recipe.Water
+	strength := recipe.Dose * 100 / waterPoured
 	perHalf := recipe.Brewer.Penalties.StrengthPerHalf
 	switch {
 	case strength < weakestStrength:
@@ -145,6 +167,52 @@ func strengthFaults(recipe Recipe) []Fault {
 		return []Fault{{TooMuchCoffee, Heavy, perHalf * (strength - strongestStrength) / halfStrength}}
 	}
 	return nil
+}
+
+func waterPoured(pours []Pour) float64 {
+	water := 0.0
+	for _, pour := range pours {
+		water += pour.Water
+	}
+	return water
+}
+
+// bloomTime runs until the second pour starts. It is zero without a second
+// pour, because nothing waited to bloom.
+func bloomTime(pours []Pour) time.Duration {
+	if len(pours) < 2 {
+		return 0
+	}
+	return pours[1].Start - pours[0].Start
+}
+
+func bloomWeightFaults(recipe Recipe, bloomWater float64) []Fault {
+	rules := recipe.Brewer.Pouring
+	switch {
+	case bloomWater < rules.LightestBloom*recipe.Dose:
+		return []Fault{{BloomTooLight, Sour, rules.BloomPenalty}}
+	case bloomWater > rules.HeaviestBloom*recipe.Dose:
+		return []Fault{{BloomTooHeavy, Weak, rules.BloomPenalty}}
+	}
+	return nil
+}
+
+func bloomTimeFaults(rules catalog.PouringRules, bloomTime time.Duration) []Fault {
+	switch {
+	case bloomTime.Seconds() < rules.ShortestBloomSeconds:
+		return []Fault{{BloomTooShort, Sour, rules.BloomPenalty}}
+	case bloomTime.Seconds() > rules.LongestBloomSeconds:
+		return []Fault{{BloomTooLong, Bitter, rules.BloomPenalty}}
+	}
+	return nil
+}
+
+func latePouringFaults(rules catalog.PouringRules, pouringEnd time.Duration) []Fault {
+	secondsLate := pouringEnd.Seconds() - rules.LatestEndSeconds
+	if secondsLate <= 0 {
+		return nil
+	}
+	return []Fault{{PouringTooSlow, Bitter, min(secondsLate/rules.SecondsLatePerPoint, rules.LargestLatePenalty)}}
 }
 
 // scoreWithoutBonus rounds half a point up. It first drops the tiny errors of

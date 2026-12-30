@@ -18,19 +18,24 @@ func main() {
 	// The default usage text would list the hidden flag.
 	flag.Usage = func() {}
 	fastForward := flag.Bool("fast-forward", false, "caffeine wears off 60x faster")
+	realtime := flag.Bool("realtime", false, "brew clocks run at normal speed")
 	flag.Parse()
 
 	wearOffSpeed := app.NormalSpeed
 	if *fastForward {
 		wearOffSpeed = app.FastForwardSpeed
 	}
-	if err := play(wearOffSpeed); err != nil {
+	brewSpeed := app.QuickBrew
+	if *realtime {
+		brewSpeed = app.RealtimeBrew
+	}
+	if err := play(wearOffSpeed, brewSpeed); err != nil {
 		fmt.Fprintln(os.Stderr, "caffeinate-alternative:", err)
 		os.Exit(1)
 	}
 }
 
-func play(wearOffSpeed app.WearOffSpeed) error {
+func play(wearOffSpeed app.WearOffSpeed, brewSpeed app.BrewSpeed) error {
 	menu, err := catalog.Load(catalog.BundledFiles)
 	if err != nil {
 		return err
@@ -39,6 +44,6 @@ func play(wearOffSpeed app.WearOffSpeed) error {
 	keepAwake := &caffeinate.Process{}
 	defer keepAwake.Stop()
 
-	_, err = tea.NewProgram(app.New(menu, keepAwake, app.WallClock, wearOffSpeed)).Run()
+	_, err = tea.NewProgram(app.New(menu, keepAwake, app.WallClock, wearOffSpeed, brewSpeed)).Run()
 	return err
 }

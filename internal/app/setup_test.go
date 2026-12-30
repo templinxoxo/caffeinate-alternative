@@ -83,6 +83,7 @@ func TestWorkedExample2OnScreen(t *testing.T) {
 	session.pressTimes(6, left)
 	session.assertShows("33 clicks", "97°C")
 	session.press(enter)
+	session.pourAndServe()
 	session.assertAwake()
 	session.assertShows("Score 60", "brown", "sour, bitter", "132 mg", "51:45")
 }
@@ -94,6 +95,7 @@ func TestAPerfectCupHasNoSymptoms(t *testing.T) {
 	session.press(down)
 	session.pressTimes(14, left)
 	session.press(enter)
+	session.pourAndServe()
 	session.assertShows("Score 100", "bergamot, apricot, self-doubt")
 	session.assertDoesNotShow("sour", "bitter", "weak", "heavy")
 }
@@ -109,7 +111,9 @@ func TestEscLeavesSetupWithoutServing(t *testing.T) {
 
 func TestSetupRemembersTheLastRecipe(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, right, enter, space)
+	session.press(space, right, enter)
+	session.pourAndServe()
+	session.press(space)
 	session.assertShows("Legacy Monolith")
 }
 

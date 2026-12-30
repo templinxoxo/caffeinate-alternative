@@ -88,7 +88,7 @@ func setupScreen(setup setup, macStatus string) string {
 		grinderHint(recipe.Grinder),
 		"",
 		loud.Render(macStatus),
-		quiet.Render("up/down  choose    left/right  change    enter  serve    esc  back    q  quit"),
+		quiet.Render("up/down  choose    left/right  change    enter  brew    esc  back    q  quit"),
 	)
 }
 

@@ -84,6 +84,19 @@ func TestBundledV60MatchesTheCoffeeRules(t *testing.T) {
 	if want := (catalog.Penalties{Grind: 60, TemperaturePerDegree: 5, StrengthPerHalf: 10}); v60.Penalties != want {
 		t.Errorf("penalties = %+v, want %+v", v60.Penalties, want)
 	}
+	wantPouring := catalog.PouringRules{
+		BloomPenalty:         10,
+		LightestBloom:        2,
+		HeaviestBloom:        4,
+		ShortestBloomSeconds: 30,
+		LongestBloomSeconds:  55,
+		LatestEndSeconds:     180,
+		SecondsLatePerPoint:  3,
+		LargestLatePenalty:   30,
+	}
+	if v60.Pouring != wantPouring {
+		t.Errorf("pouring = %+v, want %+v", v60.Pouring, wantPouring)
+	}
 }
 
 func TestSettingsFollowEachGrindersSteps(t *testing.T) {
@@ -145,6 +158,9 @@ func TestABrokenFileNamesTheFileAndField(t *testing.T) {
 		{"impossible setting", "grinders.toml", `maximum = "11"`, `maximum = "11.3"`, "maximum"},
 		{"swapped limits", "grinders.toml", `maximum = "40"`, `maximum = "0"`, "maximum"},
 		{"missing penalty", "brewers.toml", "strength_per_half = 10\n", "", "penalties.strength_per_half"},
+		{"missing pouring rule", "brewers.toml", "latest_end_seconds = 180\n", "", "pouring.latest_end_seconds"},
+		{"swapped bloom weights", "brewers.toml", "heaviest_bloom = 4", "heaviest_bloom = 1", "pouring.heaviest_bloom"},
+		{"swapped bloom times", "brewers.toml", "longest_bloom_seconds = 55", "longest_bloom_seconds = 20", "pouring.longest_bloom_seconds"},
 		{"impossible range", "brewers.toml", `finest = "5.1"`, `finest = "5.3"`, "grind.Ode 2.finest"},
 		{"swapped range", "brewers.toml", `finest = "24"`, `finest = "31"`, "grind.C40.coarsest"},
 		{"range outside the grinder", "brewers.toml", `coarsest = "30"`, `coarsest = "41"`, "grind.C40.coarsest"},

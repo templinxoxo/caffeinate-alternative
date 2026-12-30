@@ -50,6 +50,7 @@ type Brewer struct {
 	Name        string
 	Suits       Style
 	Penalties   Penalties
+	Pouring     PouringRules
 	GrindRanges map[string]GrindRange
 }
 
@@ -59,6 +60,20 @@ type Penalties struct {
 	Grind                float64 `toml:"grind"`
 	TemperaturePerDegree float64 `toml:"temperature_per_degree"`
 	StrengthPerHalf      float64 `toml:"strength_per_half"`
+}
+
+// PouringRules are a brewer's limits for pouring and the points for missing
+// them. Bloom weights are multiples of the dose, seconds are on the brew clock,
+// and both ends of a range are fine.
+type PouringRules struct {
+	BloomPenalty         float64 `toml:"bloom_penalty"`
+	LightestBloom        float64 `toml:"lightest_bloom"`
+	HeaviestBloom        float64 `toml:"heaviest_bloom"`
+	ShortestBloomSeconds float64 `toml:"shortest_bloom_seconds"`
+	LongestBloomSeconds  float64 `toml:"longest_bloom_seconds"`
+	LatestEndSeconds     float64 `toml:"latest_end_seconds"`
+	SecondsLatePerPoint  float64 `toml:"seconds_late_per_point"`
+	LargestLatePenalty   float64 `toml:"largest_late_penalty"`
 }
 
 // GrindRange is the settings that suit a brewer. Both ends are fine.
@@ -202,6 +217,7 @@ type brewerEntry struct {
 	Name        string                     `toml:"name"`
 	Suits       Style                      `toml:"suits"`
 	Penalties   Penalties                  `toml:"penalties"`
+	Pouring     PouringRules               `toml:"pouring"`
 	GrindRanges map[string]grindRangeEntry `toml:"grind"`
 }
 
@@ -220,6 +236,9 @@ func (entry brewerEntry) brewer(grinders []Grinder) (Brewer, error) {
 	if err := entry.Penalties.check(); err != nil {
 		return Brewer{}, err
 	}
+	if err := entry.Pouring.check(); err != nil {
+		return Brewer{}, err
+	}
 	for name := range entry.GrindRanges {
 		if !slices.ContainsFunc(grinders, func(grinder Grinder) bool { return grinder.Name == name }) {
 			return Brewer{}, fmt.Errorf("grind.%s is not a grinder in grinders.toml", name)
@@ -233,7 +252,13 @@ func (entry brewerEntry) brewer(grinders []Grinder) (Brewer, error) {
 		}
 		grindRanges[grinder.Name] = grindRange
 	}
-	return Brewer{Name: entry.Name, Suits: entry.Suits, Penalties: entry.Penalties, GrindRanges: grindRanges}, nil
+	return Brewer{
+		Name:        entry.Name,
+		Suits:       entry.Suits,
+		Penalties:   entry.Penalties,
+		Pouring:     entry.Pouring,
+		GrindRanges: grindRanges,
+	}, nil
 }
 
 func (penalties Penalties) check() error {
@@ -244,6 +269,28 @@ func (penalties Penalties) check() error {
 		return notAboveZeroError("penalties.temperature_per_degree")
 	case penalties.StrengthPerHalf <= 0:
 		return notAboveZeroError("penalties.strength_per_half")
+	}
+	return nil
+}
+
+func (rules PouringRules) check() error {
+	switch {
+	case rules.BloomPenalty <= 0:
+		return notAboveZeroError("pouring.bloom_penalty")
+	case rules.LightestBloom <= 0:
+		return notAboveZeroError("pouring.lightest_bloom")
+	case rules.HeaviestBloom <= rules.LightestBloom:
+		return fmt.Errorf("pouring.heaviest_bloom is missing or not above lightest_bloom")
+	case rules.ShortestBloomSeconds <= 0:
+		return notAboveZeroError("pouring.shortest_bloom_seconds")
+	case rules.LongestBloomSeconds <= rules.ShortestBloomSeconds:
+		return fmt.Errorf("pouring.longest_bloom_seconds is missing or not above shortest_bloom_seconds")
+	case rules.LatestEndSeconds <= 0:
+		return notAboveZeroError("pouring.latest_end_seconds")
+	case rules.SecondsLatePerPoint <= 0:
+		return notAboveZeroError("pouring.seconds_late_per_point")
+	case rules.LargestLatePenalty <= 0:
+		return notAboveZeroError("pouring.largest_late_penalty")
 	}
 	return nil
 }
