@@ -25,7 +25,7 @@ func TestWorkedExample2SourAndBitter(t *testing.T) {
 	recipe := perfectRecipe(t)
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", "33")
 	recipe.WaterTemperature = 97
-	verdict := judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water))
+	verdict := judging.Judge(recipe, perfectPours(recipe.Dose, 300))
 	assertFaults(t, verdict,
 		judging.Fault{Mistake: judging.GrindTooCoarse, Taste: judging.Sour, Penalty: 30},
 		judging.Fault{Mistake: judging.WaterTooHot, Taste: judging.Bitter, Penalty: 10})
@@ -61,7 +61,7 @@ func TestGrindLimits(t *testing.T) {
 		t.Run(grind.grinder+" at "+grind.setting, func(t *testing.T) {
 			recipe := perfectRecipe(t)
 			recipe.Grinder, recipe.Grind = findGrinderSetting(t, grind.grinder, grind.setting)
-			assertOnlyFault(t, recipe, grind.wantMistake, grind.wantTaste, grind.wantPenalty)
+			assertOnlyFault(t, recipe, perfectPours(18, 300), grind.wantMistake, grind.wantTaste, grind.wantPenalty)
 		})
 	}
 }
@@ -87,7 +87,7 @@ func TestTemperatureLimits(t *testing.T) {
 		recipe := perfectRecipe(t)
 		recipe.Bean = findBeanByName(t, water.bean)
 		recipe.WaterTemperature = water.temperature
-		assertOnlyFault(t, recipe, water.wantMistake, water.wantTaste, water.wantPenalty)
+		assertOnlyFault(t, recipe, perfectPours(18, 300), water.wantMistake, water.wantTaste, water.wantPenalty)
 	}
 }
 
@@ -110,16 +110,15 @@ func TestStrengthLimits(t *testing.T) {
 	}
 	for _, strength := range strengths {
 		recipe := perfectRecipe(t)
-		recipe.Dose, recipe.Water = strength.dose, strength.water
-		assertOnlyFault(t, recipe, strength.wantMistake, strength.wantTaste, strength.wantPenalty)
+		recipe.Dose = strength.dose
+		assertOnlyFault(t, recipe, perfectPours(strength.dose, strength.water), strength.wantMistake, strength.wantTaste, strength.wantPenalty)
 	}
 }
 
-func TestStrengthUsesTheWaterActuallyPoured(t *testing.T) {
-	recipe := perfectRecipe(t)
-	recipe.Water = 300
-	assertFaults(t, judging.Judge(recipe, perfectPours(18, 400)),
-		judging.Fault{Mistake: judging.TooLittleCoffee, Taste: judging.Weak, Penalty: 20})
+func TestAGramShortCostsNothing(t *testing.T) {
+	verdict := judging.Judge(perfectRecipe(t), perfectPours(18, 299))
+	assertFaults(t, verdict)
+	assertScore(t, verdict, 100)
 }
 
 func TestPouringLimits(t *testing.T) {
@@ -211,7 +210,7 @@ func TestBonusesForWhatTheBeanLikes(t *testing.T) {
 			recipe.Bean = findBeanByName(t, cup.bean)
 			recipe.Grinder, recipe.Grind = findGrinderSetting(t, cup.grinder, cup.setting)
 			recipe.WaterTemperature = cup.temperature
-			assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)), cup.wantScore)
+			assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, 300)), cup.wantScore)
 		})
 	}
 }
@@ -236,7 +235,7 @@ func TestVerdictLimits(t *testing.T) {
 		recipe.Bean = findBeanByName(t, "Legacy Monolith")
 		recipe.Grinder, recipe.Grind = findGrinderSetting(t, cup.grinder, cup.setting)
 		recipe.WaterTemperature = cup.temperature
-		verdict := judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water))
+		verdict := judging.Judge(recipe, perfectPours(recipe.Dose, 300))
 		assertScore(t, verdict, cup.wantScore)
 		assertNotes(t, verdict, cup.wantNotes)
 	}
@@ -245,7 +244,7 @@ func TestVerdictLimits(t *testing.T) {
 func TestABonusNeverSharpensTheTastingNotes(t *testing.T) {
 	recipe := perfectRecipe(t)
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "ZP6", "7")
-	verdict := judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water))
+	verdict := judging.Judge(recipe, perfectPours(recipe.Dose, 300))
 	assertScore(t, verdict, 95)
 	assertNotes(t, verdict, "fruit?")
 }
@@ -254,8 +253,8 @@ func TestHalfAPointRoundsUp(t *testing.T) {
 	recipe := perfectRecipe(t)
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", "19")
 	recipe.WaterTemperature = 91
-	recipe.Dose, recipe.Water = 37, 500
-	verdict := judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water))
+	recipe.Dose = 37
+	verdict := judging.Judge(recipe, perfectPours(37, 500))
 	assertScore(t, verdict, 40)
 	assertNotes(t, verdict, "brown")
 
@@ -263,21 +262,21 @@ func TestHalfAPointRoundsUp(t *testing.T) {
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", "24")
 	recipe.Bean = findBeanByName(t, "Legacy Monolith")
 	recipe.WaterTemperature = 90.5
-	assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)), 98)
+	assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, 300)), 98)
 }
 
 func TestScoreNeverGoesBelowZero(t *testing.T) {
 	recipe := perfectRecipe(t)
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", "40")
 	recipe.WaterTemperature = 60
-	assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)), 0)
+	assertScore(t, judging.Judge(recipe, perfectPours(recipe.Dose, 300)), 0)
 }
 
 func TestASymptomIsNamedOnce(t *testing.T) {
 	recipe := perfectRecipe(t)
 	recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", "31")
 	recipe.WaterTemperature = 90
-	if tastes := judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)).Symptoms(); !slices.Equal(tastes, []judging.Taste{judging.Sour}) {
+	if tastes := judging.Judge(recipe, perfectPours(recipe.Dose, 300)).Symptoms(); !slices.Equal(tastes, []judging.Taste{judging.Sour}) {
 		t.Errorf("symptoms = %v, want sour once", tastes)
 	}
 }
@@ -298,7 +297,7 @@ func TestSournessTakesCaffeineUpTo20Percent(t *testing.T) {
 		recipe := perfectRecipe(t)
 		recipe.Grinder, recipe.Grind = findGrinderSetting(t, "C40", cup.setting)
 		recipe.WaterTemperature = cup.temperature
-		if got := roundToTenth(float64(judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)).Caffeine)); got != cup.wantMilligrams {
+		if got := roundToTenth(float64(judging.Judge(recipe, perfectPours(recipe.Dose, 300)).Caffeine)); got != cup.wantMilligrams {
 			t.Errorf("C40 at %s, %v°C: caffeine = %v mg, want %v mg", cup.setting, cup.temperature, got, cup.wantMilligrams)
 		}
 	}
@@ -315,7 +314,6 @@ func perfectRecipe(t *testing.T) judging.Recipe {
 		Grind:            setting,
 		WaterTemperature: 93,
 		Dose:             18,
-		Water:            300,
 	}
 }
 
@@ -361,13 +359,13 @@ func findGrinderSetting(t *testing.T, name, setting string) (catalog.Grinder, ca
 }
 
 // assertOnlyFault expects no faults when the mistake is empty.
-func assertOnlyFault(t *testing.T, recipe judging.Recipe, mistake judging.Mistake, taste judging.Taste, penalty float64) {
+func assertOnlyFault(t *testing.T, recipe judging.Recipe, pours []judging.Pour, mistake judging.Mistake, taste judging.Taste, penalty float64) {
 	t.Helper()
 	if mistake == "" {
-		assertFaults(t, judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)))
+		assertFaults(t, judging.Judge(recipe, pours))
 		return
 	}
-	assertFaults(t, judging.Judge(recipe, perfectPours(recipe.Dose, recipe.Water)), judging.Fault{Mistake: mistake, Taste: taste, Penalty: penalty})
+	assertFaults(t, judging.Judge(recipe, pours), judging.Fault{Mistake: mistake, Taste: taste, Penalty: penalty})
 }
 
 func assertFaults(t *testing.T, verdict judging.Verdict, want ...judging.Fault) {

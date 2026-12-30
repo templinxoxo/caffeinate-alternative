@@ -71,7 +71,7 @@ func asleepScreen(startError error, macStatus string) string {
 		"",
 		loud.Render(macStatus),
 		"",
-		quiet.Render("space  brew a coffee    q  quit"),
+		quiet.Render("enter  brew a coffee    q  quit"),
 	)
 }
 
@@ -99,7 +99,6 @@ func choiceLines(recipe judging.Recipe, selected choice) string {
 		chooseGrind:       {"Grind", formatGrind(recipe.Grinder, recipe.Grind)},
 		chooseTemperature: {"Water temperature", fmt.Sprintf("%g°C", recipe.WaterTemperature)},
 		chooseDose:        {"Dose", fmt.Sprintf("%g g", recipe.Dose)},
-		chooseWater:       {"Water", fmt.Sprintf("%g g", recipe.Water)},
 	}
 	var lines []string
 	for i, line := range choices {
@@ -141,7 +140,7 @@ func awakeScreen(verdict judging.Verdict, macStatus string) string {
 		"",
 		loud.Render(macStatus),
 		"",
-		quiet.Render("space  brew another    q  quit and let the Mac sleep"),
+		quiet.Render("enter  brew another    q  quit and let the Mac sleep"),
 	)
 }
 

@@ -9,7 +9,7 @@ import (
 
 func TestSetupOffersTheCoffeesAndGrinders(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space)
+	session.press(enter)
 	session.assertShows("V60", "Yirgacheffe Yourself", "washed Ethiopian", "C40")
 	session.press(right)
 	session.assertShows("Legacy Monolith", "natural Brazilian")
@@ -23,9 +23,17 @@ func TestSetupOffersTheCoffeesAndGrinders(t *testing.T) {
 	session.assertShows("Ode 2", "Suits body")
 }
 
+func TestSetupDoesNotAskForWater(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter)
+	session.assertDoesNotShow("300 g")
+	session.press(up)
+	session.assertShows("‹ 18 g ›")
+}
+
 func TestOde2DialGoesFrom5Point2To6(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, down, right, right, down)
+	session.press(enter, down, right, right, down)
 	session.pressTimes(12, right)
 	for _, setting := range []string{"‹ 5 ›", "‹ 5.1 ›", "‹ 5.2 ›", "‹ 6 ›"} {
 		session.assertShows(setting)
@@ -35,7 +43,7 @@ func TestOde2DialGoesFrom5Point2To6(t *testing.T) {
 
 func TestEachGrinderKeepsItsSetting(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, down, down)
+	session.press(enter, down, down)
 	session.pressTimes(25, right)
 	session.assertShows("26 clicks")
 	session.press(up, right)
@@ -53,12 +61,11 @@ func TestChoicesStopAtTheirLimits(t *testing.T) {
 		{"grind", 2, "‹ 1 click ›", "‹ 1 click ›", "‹ 40 clicks ›"},
 		{"temperature", 3, "‹ 100°C ›", "‹ 60°C ›", "‹ 100°C ›"},
 		{"dose", 4, "‹ 18 g ›", "‹ 10 g ›", "‹ 40 g ›"},
-		{"water", 5, "‹ 300 g ›", "‹ 100 g ›", "‹ 800 g ›"},
 	}
 	for _, choice := range choices {
 		t.Run(choice.name, func(t *testing.T) {
 			session := startSession(t, app.NormalSpeed)
-			session.press(space)
+			session.press(enter)
 			session.pressTimes(choice.rowsDown, down)
 			session.assertShows(choice.wantStart)
 			session.pressTimes(100, left)
@@ -71,13 +78,13 @@ func TestChoicesStopAtTheirLimits(t *testing.T) {
 
 func TestTemperatureMovesByHalfADegree(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, down, down, down, left)
+	session.press(enter, down, down, down, left)
 	session.assertShows("99.5°C")
 }
 
 func TestWorkedExample2OnScreen(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, down, down)
+	session.press(enter, down, down)
 	session.pressTimes(32, right)
 	session.press(down)
 	session.pressTimes(6, left)
@@ -90,7 +97,7 @@ func TestWorkedExample2OnScreen(t *testing.T) {
 
 func TestAPerfectCupHasNoSymptoms(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, down, down)
+	session.press(enter, down, down)
 	session.pressTimes(25, right)
 	session.press(down)
 	session.pressTimes(14, left)
@@ -102,25 +109,23 @@ func TestAPerfectCupHasNoSymptoms(t *testing.T) {
 
 func TestEscLeavesSetupWithoutServing(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, esc)
+	session.press(enter, esc)
 	session.assertAsleep()
 	session.assertShows("mmf. coffee.")
-	session.press(enter)
-	session.assertAsleep()
 }
 
 func TestSetupRemembersTheLastRecipe(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, right, enter)
+	session.press(enter, right, enter)
 	session.pourAndServe()
-	session.press(space)
+	session.press(enter)
 	session.assertShows("Legacy Monolith")
 }
 
 func TestSetupShowsTheMacFallingAsleep(t *testing.T) {
 	session := startSession(t, app.FastForwardSpeed)
 	session.serve()
-	session.press(space)
+	session.press(enter)
 	session.assertAwake()
 	session.wait(59 * time.Second)
 	session.assertAsleep()

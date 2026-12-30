@@ -110,17 +110,20 @@ func (model Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // pressKey only lets the user quit while the window is too small to play in.
+// A held enter or space counts as one tap on terminals that report held keys.
 func (model Model) pressKey(key string, held bool) (tea.Model, tea.Cmd) {
 	switch {
 	case key == "q" || key == "ctrl+c":
 		return model, tea.Quit
 	case !model.windowFits():
 		return model, nil
+	case held && (key == "enter" || key == "space"):
+		return model, nil
 	case model.settingUp:
 		return model.pressSetupKey(key), nil
 	case model.brewing:
-		return model.pressBrewKey(key, held), nil
-	case key == "space":
+		return model.pressBrewKey(key), nil
+	case key == "enter":
 		model.settingUp = true
 	}
 	return model, nil
@@ -146,33 +149,27 @@ func (model Model) pressSetupKey(key string) Model {
 	return model
 }
 
-// pressBrewKey ignores held keys, except for the flow, on terminals that report
-// them.
-func (model Model) pressBrewKey(key string, held bool) Model {
+func (model Model) pressBrewKey(key string) Model {
 	clock := model.brewClock()
 	phase := model.brew.phase(clock)
 	switch {
-	case key == "up" && phase <= resting:
+	case key == "up" && phase <= readyToDecant:
 		model.brew = model.brew.changeFlow(1, clock)
-	case key == "down" && phase <= resting:
+	case key == "down" && phase <= readyToDecant:
 		model.brew = model.brew.changeFlow(-1, clock)
-	case held:
-		return model
 	case key == "space" && phase == readyToPour:
 		model.firstPourAt = model.now()
 		model.brew = model.brew.startPour(0)
-	case key == "space" && phase.betweenPours():
+	case key == "space" && phase.waitingForWater():
 		model.brew = model.brew.startPour(clock)
 	case key == "space" && phase.pouring():
 		model.brew = model.brew.stopPour(clock)
-	case key == "space" && phase == readyToDecant:
+	case key == "enter" && phase <= readyToDecant && model.brew.drawnDown(clock):
 		model.brew.decanted = true
-	case key == "enter" && phase.betweenPours():
-		model.brew.donePouring = true
 	case key == "enter" && phase == readyToServe:
 		model.brewing = false
 		return model.serve(model.brew.recipe, model.brew.pours)
-	case key == "esc" && phase <= resting:
+	case key == "esc" && phase <= readyToDecant:
 		model.brewing = false
 		model.settingUp = true
 	}

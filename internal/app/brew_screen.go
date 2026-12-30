@@ -71,22 +71,6 @@ const pouringRestArt = `
               |~~~~~~~~~|
               '---------'`
 
-const restingArt = `
-      ____
-     /____\ __
-    |~~~~~~|  \
-    |      |__/
-    |______|
-
-             \           /
-              \~~~~~~~~~/_
-               \ . . . /  )
-                \ . . /__/
-               __\___/__
-              |    :    |
-              |~~~~~~~~~|
-              '---------'`
-
 const drawingDownArt = `
 
 
@@ -151,27 +135,22 @@ var phaseScreens = [phaseCount]phaseScreen{
 	blooming: {
 		"Blooming", bloomingArt,
 		"It bubbles. Let it, but not forever.",
-		"space  pour the rest    enter  done pouring    esc  throw it away    q  quit",
+		"space  pour the rest    up/down  flow    esc  throw it away    q  quit",
 	},
 	pouringRest: {
 		"Pouring the rest", pouringRestArt,
 		"Watch the scale.",
 		"space  stop pouring    up/down  flow    esc  throw it away    q  quit",
 	},
-	resting: {
-		"Taking a break", restingArt,
-		"Pour more, or call it done.",
-		"space  pour more    enter  done pouring    esc  throw it away    q  quit",
-	},
 	drawingDown: {
 		"Drawing down", drawingDownArt,
-		"Nothing to do but watch it drip.",
-		"q  quit",
+		"Watch it drip, or pour more.",
+		"space  pour more    up/down  flow    esc  throw it away    q  quit",
 	},
 	readyToDecant: {
 		"Ready to decant", decantingArt,
 		"The dripper is empty. Into the good cup.",
-		"space  decant    q  quit",
+		"enter  decant    space  pour more    esc  throw it away    q  quit",
 	},
 	readyToServe: {
 		"Ready to serve", servingArt,
@@ -183,6 +162,10 @@ var phaseScreens = [phaseCount]phaseScreen{
 func brewScreen(brew brew, clock time.Duration, macStatus string) string {
 	phase := brew.phase(clock)
 	screen := phaseScreens[phase]
+	keys := screen.keys
+	if phase == blooming && brew.drawnDown(clock) {
+		keys = "space  pour the rest    enter  decant    esc  throw it away    q  quit"
+	}
 	// One size for every phase stops the screen from jumping between them.
 	art := lipgloss.NewStyle().Width(32).Height(15).Render(screen.art)
 	return lipgloss.JoinVertical(lipgloss.Center,
@@ -194,14 +177,14 @@ func brewScreen(brew brew, clock time.Duration, macStatus string) string {
 		screen.advice,
 		"",
 		macStatus,
-		quiet.Render(screen.keys),
+		quiet.Render(keys),
 	)
 }
 
-// readings shows the clock only until the coffee has drawn down.
+// readings shows only the scale once the coffee is decanted.
 func readings(brew brew, clock time.Duration) string {
-	scale := fmt.Sprintf("Scale %3.0f g of %g g", brew.scaleReading(clock), brew.recipe.Water)
-	if brew.phase(clock) >= readyToDecant {
+	scale := fmt.Sprintf("Scale %3.0f g", brew.scaleReading(clock))
+	if brew.decanted {
 		return scale
 	}
 	return fmt.Sprintf("Coffee %g g    %s    Clock %s    Flow %2.0f g/s",

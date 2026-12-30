@@ -66,25 +66,20 @@ func TestSecondCupAddsToTheCaffeineLeft(t *testing.T) {
 	}
 }
 
-func TestHoldingAKeyServesOneCup(t *testing.T) {
+func TestHoldingEnterServesOneCup(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	for range 100 {
-		session.press(space)
-	}
-	session.assertAsleep()
-	for range 100 {
-		session.press(enter)
-	}
+	session.pressTimes(100, enter)
 	session.assertAsleep()
 	session.pour()
-	for range 100 {
-		session.press(space)
-	}
-	session.assertAsleep()
-	for range 100 {
-		session.press(enter)
-	}
+	session.pressTimes(100, enter)
 	session.assertShows("156 mg")
+}
+
+func TestAReportedHeldEnterGoesOneStep(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter)
+	session.send(tea.KeyPressMsg{Code: enter, IsRepeat: true})
+	session.assertShows("Grinder")
 }
 
 func TestNothingShowsBeforeTheWindowSizeIsKnown(t *testing.T) {
@@ -134,8 +129,8 @@ func TestSmallWindowAsksForABiggerOne(t *testing.T) {
 func TestEveryScreenFitsIn80x24(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
 	session.assertFits()
-	session.press(space)
-	for range 6 {
+	session.press(enter)
+	for range 5 {
 		session.press(right, down)
 		session.assertFits()
 	}
@@ -147,21 +142,18 @@ func TestEveryScreenFitsIn80x24(t *testing.T) {
 	session.press(space)
 	session.assertFits()
 	session.waitBrewClock(20 * time.Minute)
-	session.press(space)
 	session.assertFits()
+	session.press(space)
 	session.waitBrewClock(20 * time.Minute)
-	session.press(space)
 	session.assertFits()
-	session.press(enter)
+	session.press(space)
 	session.assertFits()
 	session.waitBrewClock(30 * time.Second)
 	session.assertFits()
-	session.press(space)
+	session.press(enter)
 	session.assertFits()
 	session.press(enter)
 	session.assertAwake()
-	session.assertFits()
-	session.press(space)
 	session.assertFits()
 }
 
@@ -261,7 +253,7 @@ func (session *session) pressTimes(times int, key rune) {
 
 // serve brews the recipe that setup opens with, without pouring faults.
 func (session *session) serve() {
-	session.press(space, enter)
+	session.press(enter, enter)
 	session.pourAndServe()
 }
 
@@ -274,13 +266,13 @@ func (session *session) pour() {
 	session.waitBrewClock(30 * time.Second)
 	session.press(space)
 	session.waitBrewClock(50 * time.Second)
-	session.press(space, enter)
+	session.press(space)
 	session.waitBrewClock(30 * time.Second)
 }
 
 func (session *session) pourAndServe() {
 	session.pour()
-	session.press(space, enter)
+	session.press(enter, enter)
 }
 
 // waitBrewClock waits until the brew clock has moved by elapsed.

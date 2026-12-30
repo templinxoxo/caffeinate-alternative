@@ -11,63 +11,95 @@ import (
 
 func TestBrewGoesThroughEveryPhase(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter)
-	session.assertShows("Ready to pour", "0 g of 300 g", "0:00")
+	session.press(enter, enter)
+	session.assertShows("Ready to pour", "0 g", "0:00")
 	session.press(space)
 	session.assertShows("Pouring the bloom")
 	session.waitBrewClock(10 * time.Second)
-	session.assertShows("50 g of 300 g", "0:10")
+	session.assertShows("50 g", "0:10")
 	session.press(space)
 	session.assertShows("Blooming")
 	session.waitBrewClock(30 * time.Second)
-	session.assertShows("Blooming", "50 g of 300 g", "0:40")
+	session.assertShows("Blooming", "50 g", "0:40")
 	session.press(space)
 	session.assertShows("Pouring the rest")
 	session.waitBrewClock(20 * time.Second)
 	session.press(space)
-	session.assertShows("Taking a break", "150 g of 300 g", "1:00")
+	session.assertShows("Drawing down", "150 g", "1:00")
 	session.press(space)
+	session.assertShows("Pouring the rest")
 	session.waitBrewClock(30 * time.Second)
-	session.press(space, enter)
-	session.assertShows("Drawing down", "300 g of 300 g")
+	session.press(space)
+	session.assertShows("Drawing down", "300 g")
 	session.waitBrewClock(29 * time.Second)
+	session.press(enter)
 	session.assertShows("Drawing down")
 	session.waitBrewClock(time.Second)
 	session.assertShows("Ready to decant")
-	session.press(space)
+	session.press(enter)
 	session.assertShows("Ready to serve")
 	session.assertAsleep()
 	session.press(enter)
 	session.assertAwake()
 }
 
+func TestAShortPourCanBeToppedUpUntilDecanting(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter, enter, space)
+	session.waitBrewClock(10 * time.Second)
+	session.press(space)
+	session.waitBrewClock(30 * time.Second)
+	session.press(space)
+	session.waitBrewClock(20 * time.Second)
+	session.press(space)
+	session.waitBrewClock(30 * time.Second)
+	session.assertShows("Ready to decant", "150 g")
+	session.press(space)
+	session.waitBrewClock(10 * time.Second)
+	session.press(space)
+	session.assertShows("Drawing down", "200 g")
+}
+
+func TestOnePourCanBeDecantedOnceItHasDrawnDown(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.press(enter, enter, space)
+	session.waitBrewClock(60 * time.Second)
+	session.press(space, enter)
+	session.assertShows("Blooming")
+	session.assertDoesNotShow("decant")
+	session.waitBrewClock(30 * time.Second)
+	session.assertShows("Blooming", "enter  decant")
+	session.press(enter)
+	session.assertShows("Ready to serve")
+}
+
 func TestTheClockWaitsForTheFirstPour(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter)
+	session.press(enter, enter)
 	session.wait(time.Hour)
-	session.assertShows("0:00", "0 g of 300 g")
+	session.assertShows("0:00", "0 g")
 }
 
 func TestUpAndDownChangeTheFlow(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter)
+	session.press(enter, enter)
 	session.assertShows("5 g/s")
 	session.press(space)
 	session.waitBrewClock(4 * time.Second)
 	session.press(up, up, up)
-	session.assertShows("8 g/s", "20 g of 300 g")
+	session.assertShows("8 g/s", "20 g")
 	session.waitBrewClock(2 * time.Second)
-	session.assertShows("36 g of 300 g")
+	session.assertShows("36 g")
 	session.pressTimes(20, up)
 	session.assertShows("10 g/s")
 	session.pressTimes(20, down)
-	session.assertShows("2 g/s", "36 g of 300 g")
+	session.assertShows("2 g/s", "36 g")
 }
 
 func TestSameBrewClockTimesGiveTheSameCupAtBothSpeeds(t *testing.T) {
 	for _, brewSpeed := range []app.BrewSpeed{app.QuickBrew, app.RealtimeBrew} {
 		session := startSessionWithBrewSpeed(t, app.NormalSpeed, brewSpeed)
-		session.press(space, down, down)
+		session.press(enter, down, down)
 		session.pressTimes(25, right)
 		session.press(down)
 		session.pressTimes(14, left)
@@ -81,9 +113,9 @@ func TestSameBrewClockTimesGiveTheSameCupAtBothSpeeds(t *testing.T) {
 		session.waitBrewClock(75 * time.Second)
 		session.press(space)
 		session.waitBrewClock(12 * time.Second) // 60 g, ends at 3:21: 7 points
-		session.press(space, enter)
+		session.press(space)
 		session.waitBrewClock(30 * time.Second)
-		session.press(space, enter)
+		session.press(enter, enter)
 		session.assertAwake()
 		// 360 g is a strength of 5: 10 points. 100 - 10 - 10 - 7 - 10, too low for a bonus.
 		session.assertShows("Score 63", "weak, sour, bitter")
@@ -93,25 +125,23 @@ func TestSameBrewClockTimesGiveTheSameCupAtBothSpeeds(t *testing.T) {
 func TestQuickBrewIsFourTimesFaster(t *testing.T) {
 	for brewSpeed, wantClock := range map[app.BrewSpeed]string{app.QuickBrew: "0:40", app.RealtimeBrew: "0:10"} {
 		session := startSessionWithBrewSpeed(t, app.NormalSpeed, brewSpeed)
-		session.press(space, enter, space)
+		session.press(enter, enter, space)
 		session.wait(10 * time.Second)
 		session.assertShows(wantClock)
 	}
 }
 
-func TestPouringCannotFinishBeforeThereIsWater(t *testing.T) {
+func TestEnterDoesNothingWhilePouring(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter, enter)
+	session.press(enter, enter, enter)
 	session.assertShows("Ready to pour")
 	session.press(space, enter)
 	session.assertShows("Pouring the bloom")
-	session.press(space, enter)
-	session.assertDoesNotShow("Drawing down")
 }
 
 func TestAHeldKeyCountsAsOneTap(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter, space)
+	session.press(enter, enter, space)
 	for range 101 {
 		session.send(tea.KeyPressMsg{Code: space, IsRepeat: true})
 	}
@@ -120,39 +150,39 @@ func TestAHeldKeyCountsAsOneTap(t *testing.T) {
 
 func TestATapTooQuickToWeighIsNotAPour(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter, space, space)
+	session.press(enter, enter, space, space)
 	session.assertShows("Ready to pour", "0:00")
 	session.press(space)
 	session.waitBrewClock(10 * time.Second)
 	session.press(space, space, space)
-	session.assertShows("Blooming", "50 g of 300 g")
+	session.assertShows("Blooming", "50 g")
 }
 
 func TestAWindowThatGetsTooSmallStopsTheWater(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, enter, space)
+	session.press(enter, enter, space)
 	session.waitBrewClock(10 * time.Second)
 	session.send(tea.WindowSizeMsg{Width: 60, Height: 24})
 	session.waitBrewClock(20 * time.Second)
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})
-	session.assertShows("Blooming", "50 g of 300 g", "0:30")
+	session.assertShows("Blooming", "50 g", "0:30")
 }
 
 func TestEscThrowsTheBrewAwayAndKeepsTheRecipe(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.press(space, right, enter, space)
+	session.press(enter, right, enter, space)
 	session.waitBrewClock(10 * time.Second)
 	session.press(esc)
 	session.assertShows("Legacy Monolith", "Grinder")
 	session.press(enter)
-	session.assertShows("Ready to pour", "0 g of 300 g", "0:00")
+	session.assertShows("Ready to pour", "0 g", "0:00")
 	session.assertAsleep()
 }
 
 func TestMacCanFallAsleepWhileBrewing(t *testing.T) {
 	session := startSession(t, app.FastForwardSpeed)
 	session.serve()
-	session.press(space, enter)
+	session.press(enter, enter)
 	session.assertAwake()
 	session.wait(59 * time.Second)
 	session.assertAsleep()

@@ -16,7 +16,6 @@ type dial struct {
 var (
 	temperatureDial = dial{lowest: 60, highest: 100, step: 0.5, start: 100}
 	doseDial        = dial{lowest: 10, highest: 40, step: 1, start: 18}
-	waterDial       = dial{lowest: 100, highest: 800, step: 10, start: 300}
 )
 
 // turn moves a setting by steps and stops at the ends of the dial.
@@ -33,7 +32,6 @@ const (
 	chooseGrind
 	chooseTemperature
 	chooseDose
-	chooseWater
 	choiceCount
 )
 
@@ -47,7 +45,6 @@ type setup struct {
 	grinds           []catalog.Clicks
 	waterTemperature float64
 	dose             float64
-	water            float64
 }
 
 func newSetup(menu catalog.Catalog) setup {
@@ -60,7 +57,6 @@ func newSetup(menu catalog.Catalog) setup {
 		grinds:           grinds,
 		waterTemperature: temperatureDial.start,
 		dose:             doseDial.start,
-		water:            waterDial.start,
 	}
 }
 
@@ -72,7 +68,6 @@ func (setup setup) recipe() judging.Recipe {
 		Grind:            setup.grinds[setup.grinder],
 		WaterTemperature: setup.waterTemperature,
 		Dose:             setup.dose,
-		Water:            setup.water,
 	}
 }
 
@@ -98,8 +93,6 @@ func (setup setup) changeSelected(steps int) setup {
 		setup.waterTemperature = temperatureDial.turn(setup.waterTemperature, steps)
 	case chooseDose:
 		setup.dose = doseDial.turn(setup.dose, steps)
-	case chooseWater:
-		setup.water = waterDial.turn(setup.water, steps)
 	}
 	return setup
 }

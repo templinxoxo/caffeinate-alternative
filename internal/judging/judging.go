@@ -34,8 +34,7 @@ const (
 	insult = "dishwater. Who hurt you?"
 )
 
-// Recipe is everything chosen before brewing. Water is what the user means to
-// pour.
+// Recipe is everything chosen before brewing.
 type Recipe struct {
 	Bean             catalog.Bean
 	Brewer           catalog.Brewer
@@ -43,7 +42,6 @@ type Recipe struct {
 	Grind            catalog.Clicks
 	WaterTemperature float64 // °C
 	Dose             float64 // grams
-	Water            float64 // grams
 }
 
 // Pour is water going into the brewer without a break. Start and End are on
