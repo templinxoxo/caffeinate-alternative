@@ -1,0 +1,249 @@
+package app_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/templinxoxo/caffeinate-alternative/internal/app"
+)
+
+func TestMacStartsAsleep(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.assertAsleep()
+}
+
+func TestServingWakesTheMac(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.assertAwake()
+	session.assertShows("156 mg", "58:47")
+}
+
+func TestMacFallsAsleepWhenTheCaffeineRunsOut(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.wait(58*time.Minute + 46*time.Second)
+	session.assertAwake()
+	session.wait(time.Second)
+	session.assertAsleep()
+}
+
+func TestMacCanBeServedAgainAfterFallingAsleep(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.wait(12 * time.Hour)
+	session.assertAsleep()
+	session.serve()
+	session.assertAwake()
+	session.assertShows("156 mg", "58:47")
+}
+
+func TestSecondCupAddsToTheCaffeineLeft(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.wait(30 * time.Minute)
+	session.assertShows("78 mg", "28:47")
+	session.serve()
+	session.assertShows("233 mg")
+	if session.keepAwake.starts != 1 {
+		t.Errorf("caffeinate started %d times, want 1", session.keepAwake.starts)
+	}
+}
+
+func TestHoldingSpaceServesOneCup(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.now = session.now.Add(500 * time.Millisecond)
+	for range 100 {
+		session.serve()
+		session.now = session.now.Add(30 * time.Millisecond)
+	}
+	session.assertShows("155 mg")
+	session.wait(time.Second)
+	session.serve()
+	session.assertShows("311 mg")
+}
+
+func TestNothingShowsBeforeTheWindowSizeIsKnown(t *testing.T) {
+	model := app.New(&fakeKeepAwake{}, time.Now, app.NormalSpeed)
+	if screen := model.View().Content; screen != "" {
+		t.Errorf("screen shows %q, want nothing", screen)
+	}
+}
+
+func TestCountdownIsRightAfterTheLaptopHasSlept(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.serve()
+	session.wait(50 * time.Minute)
+	session.assertShows("8:47")
+}
+
+func TestWallClockCountsTimeTheLaptopSpentAsleep(t *testing.T) {
+	// Go prints "m=" for times that carry the monotonic clock, which stops
+	// while a Mac sleeps.
+	if printedTime := app.WallClock().String(); strings.Contains(printedTime, "m=") {
+		t.Errorf("wall clock %q carries a monotonic reading", printedTime)
+	}
+}
+
+func TestFastForwardMakes18GramsLastAbout59Seconds(t *testing.T) {
+	session := startSession(t, app.FastForwardSpeed)
+	session.serve()
+	session.assertShows("0:59")
+	session.wait(58 * time.Second)
+	session.assertAwake()
+	session.wait(time.Second)
+	session.assertAsleep()
+}
+
+func TestSmallWindowAsksForABiggerOne(t *testing.T) {
+	for _, size := range []tea.WindowSizeMsg{{Width: 79, Height: 24}, {Width: 80, Height: 23}} {
+		session := startSession(t, app.NormalSpeed)
+		session.send(size)
+		session.assertShows("bigger window", "80x24")
+		session.serve()
+		if session.keepAwake.running {
+			t.Errorf("%dx%d: a cup was served in a window too small to show it", size.Width, size.Height)
+		}
+	}
+}
+
+func TestEveryScreenFitsIn80x24(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.assertFits()
+	session.serve()
+	session.assertFits()
+}
+
+func TestMacIsDrawnStraight(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.assertStraight()
+	session.serve()
+	session.assertStraight()
+}
+
+func TestMacStaysAsleepWhenCaffeinateDoesNotStart(t *testing.T) {
+	session := startSession(t, app.NormalSpeed)
+	session.keepAwake.startError = errors.New("no caffeinate here")
+	session.serve()
+	session.assertAsleep()
+	session.assertShows("no caffeinate here")
+}
+
+func TestQuitKeys(t *testing.T) {
+	for _, key := range []tea.KeyPressMsg{{Code: 'q', Text: "q"}, {Code: 'c', Mod: tea.ModCtrl}} {
+		session := startSession(t, app.NormalSpeed)
+		cmd := session.send(key)
+		if cmd == nil {
+			t.Fatalf("%s does nothing, want quit", key)
+		}
+		if _, quits := cmd().(tea.QuitMsg); !quits {
+			t.Errorf("%s does not quit", key)
+		}
+	}
+}
+
+// fakeKeepAwake stands in for caffeinate.
+type fakeKeepAwake struct {
+	running    bool
+	starts     int
+	startError error
+}
+
+func (keepAwake *fakeKeepAwake) Start() error {
+	if keepAwake.startError != nil {
+		return keepAwake.startError
+	}
+	keepAwake.running = true
+	keepAwake.starts++
+	return nil
+}
+
+func (keepAwake *fakeKeepAwake) Stop() { keepAwake.running = false }
+
+// session plays the app in an 80x24 window on a clock the test controls.
+type session struct {
+	t         *testing.T
+	model     tea.Model
+	keepAwake *fakeKeepAwake
+	now       time.Time
+}
+
+func startSession(t *testing.T, speed app.WearOffSpeed) *session {
+	session := &session{t: t, keepAwake: &fakeKeepAwake{}, now: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)}
+	session.model = app.New(session.keepAwake, func() time.Time { return session.now }, speed)
+	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	return session
+}
+
+func (session *session) send(msg tea.Msg) tea.Cmd {
+	model, cmd := session.model.Update(msg)
+	session.model = model
+	return cmd
+}
+
+func (session *session) serve() { session.send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}) }
+
+func (session *session) wait(elapsed time.Duration) {
+	session.now = session.now.Add(elapsed)
+	session.send(app.Tick{})
+}
+
+func (session *session) assertShows(texts ...string) {
+	session.t.Helper()
+	screen := session.model.View().Content
+	for _, text := range texts {
+		if !strings.Contains(screen, text) {
+			session.t.Errorf("screen does not show %q:\n%s", text, screen)
+		}
+	}
+}
+
+func (session *session) assertAwake() {
+	session.t.Helper()
+	session.assertShows("Awake for")
+	if !session.keepAwake.running {
+		session.t.Error("the mac is awake but caffeinate is not running")
+	}
+}
+
+func (session *session) assertAsleep() {
+	session.t.Helper()
+	session.assertShows("asleep")
+	if session.keepAwake.running {
+		session.t.Error("the mac is asleep but caffeinate is still running")
+	}
+}
+
+func (session *session) assertFits() {
+	session.t.Helper()
+	lines := strings.Split(session.model.View().Content, "\n")
+	if len(lines) > 24 {
+		session.t.Errorf("screen is %d lines tall, want at most 24", len(lines))
+	}
+	for _, line := range lines {
+		if width := lipgloss.Width(line); width > 80 {
+			session.t.Errorf("line is %d wide, want at most 80: %q", width, line)
+		}
+	}
+}
+
+// assertStraight checks that the left edge of the mac's display is one
+// vertical line.
+func (session *session) assertStraight() {
+	session.t.Helper()
+	edgeColumns := map[int]bool{}
+	for line := range strings.Lines(session.model.View().Content) {
+		if column := strings.Index(line, "|"); column >= 0 {
+			edgeColumns[column] = true
+		}
+	}
+	if len(edgeColumns) != 1 {
+		session.t.Errorf("the left edge is in columns %v, want one column", edgeColumns)
+	}
+}

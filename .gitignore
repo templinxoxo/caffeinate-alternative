@@ -3,3 +3,6 @@
 /.claude/
 /docs/
 /.scratch/
+
+# Build output
+/caffeinate-alternative
