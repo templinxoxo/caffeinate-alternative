@@ -1,0 +1,33 @@
+# The numbers come from docs/coffee-rules.md. Change them there first.
+
+[[brewer]]
+name = "V60"
+suits = "clarity"
+
+[brewer.penalties]
+grind = 60
+temperature_per_degree = 5
+strength_per_half = 10
+
+# Bloom weights are multiples of the dose. Seconds are on the brew clock.
+[brewer.pouring]
+bloom_penalty = 10
+lightest_bloom = 2
+heaviest_bloom = 4
+shortest_bloom_seconds = 30
+longest_bloom_seconds = 55
+latest_end_seconds = 180
+seconds_late_per_point = 3
+largest_late_penalty = 30
+
+[brewer.grind."C40"]
+finest = "24"
+coarsest = "30"
+
+[brewer.grind."ZP6"]
+finest = "4.5"
+coarsest = "6.5"
+
+[brewer.grind."Ode 2"]
+finest = "5.1"
+coarsest = "7"

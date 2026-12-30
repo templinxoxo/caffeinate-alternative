@@ -1,0 +1,22 @@
+# The numbers come from docs/coffee-rules.md. Change them there first.
+# Hints stay loose: no numbers.
+
+[[bean]]
+name = "Yirgacheffe Yourself"
+origin = "washed Ethiopian, light roast"
+hint = "Dense and stubborn: it wants properly hot water. Likes clarity."
+coolest_water = 91.5
+hottest_water = 95
+likes = "clarity"
+best_notes = "bergamot, apricot, self-doubt"
+vague_notes = "fruit?"
+
+[[bean]]
+name = "Legacy Monolith"
+origin = "natural Brazilian, medium roast"
+hint = "Gives up everything easily: go gentler with the heat. Likes body."
+coolest_water = 85
+hottest_water = 90
+likes = "body"
+best_notes = "chocolate, hazelnut, no surprises"
+vague_notes = "chocolate?"

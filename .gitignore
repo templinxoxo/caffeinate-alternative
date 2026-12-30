@@ -1,0 +1,8 @@
+# Local planning files
+/CLAUDE.md
+/.claude/
+/docs/
+/.scratch/
+
+# Build output
+/caffeinate-alternative
