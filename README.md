@@ -10,7 +10,7 @@ You need [Go](https://go.dev/dl/) 1.27 or newer and a terminal window of at leas
 go run .
 ```
 
-Press space to serve a coffee and q to quit. Your Mac and its display stay awake until the caffeine runs out or you quit. Closing the lid usually still puts a MacBook to sleep.
+Press space to set up a V60, choose with the arrow keys and press enter to serve. The mac scores the cup. Press q to quit. Your Mac and its display stay awake until the caffeine runs out or you quit. Closing the lid usually still puts a MacBook to sleep.
 
 To build a single binary:
 

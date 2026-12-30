@@ -10,17 +10,15 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/templinxoxo/caffeinate-alternative/internal/caffeine"
+	"github.com/templinxoxo/caffeinate-alternative/internal/catalog"
+	"github.com/templinxoxo/caffeinate-alternative/internal/judging"
 )
 
 const (
 	minimumWidth  = 80
 	minimumHeight = 24
 
-	perfectDoseGrams = 18
-	tickInterval     = 250 * time.Millisecond
-
-	// heldKeyGap is longer than the pauses between the repeats of a held key.
-	heldKeyGap = time.Second
+	tickInterval = 250 * time.Millisecond
 )
 
 // WearOffSpeed is how many times faster than normal caffeine wears off.
@@ -56,14 +54,18 @@ type Model struct {
 	measuredCaffeine caffeine.Milligrams
 	measuredAt       time.Time
 	startError       error
-	serveKeyAt       time.Time
+
+	setup       setup
+	settingUp   bool
+	lastVerdict judging.Verdict
 
 	width, height int
 }
 
-// New returns a session with a sleeping mac that has had no coffee.
-func New(keepAwake KeepAwake, now func() time.Time, wearOffSpeed WearOffSpeed) Model {
-	return Model{keepAwake: keepAwake, now: now, wearOffSpeed: wearOffSpeed, measuredAt: now()}
+// New returns a session with a sleeping mac that has had no coffee. The
+// menu is what the user can choose from.
+func New(menu catalog.Catalog, keepAwake KeepAwake, now func() time.Time, wearOffSpeed WearOffSpeed) Model {
+	return Model{keepAwake: keepAwake, now: now, wearOffSpeed: wearOffSpeed, measuredAt: now(), setup: newSetup(menu)}
 }
 
 func (model Model) Init() tea.Cmd {
@@ -77,18 +79,43 @@ func (model Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case Tick:
 		return model.sleepWhenCaffeineRunsOut(), scheduleTick()
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "q", "ctrl+c":
-			return model, tea.Quit
-		case "space":
-			held := model.now().Sub(model.serveKeyAt) < heldKeyGap
-			model.serveKeyAt = model.now()
-			if model.windowFits() && !held {
-				return model.serve(), nil
-			}
-		}
+		return model.pressKey(msg.String())
 	}
 	return model, nil
+}
+
+// pressKey only lets the user quit while the window is too small to play in.
+func (model Model) pressKey(key string) (tea.Model, tea.Cmd) {
+	switch {
+	case key == "q" || key == "ctrl+c":
+		return model, tea.Quit
+	case !model.windowFits():
+		return model, nil
+	case model.settingUp:
+		return model.pressSetupKey(key), nil
+	case key == "space":
+		model.settingUp = true
+	}
+	return model, nil
+}
+
+func (model Model) pressSetupKey(key string) Model {
+	switch key {
+	case "up":
+		model.setup = model.setup.moveSelection(-1)
+	case "down":
+		model.setup = model.setup.moveSelection(1)
+	case "left":
+		model.setup = model.setup.changeSelected(-1)
+	case "right":
+		model.setup = model.setup.changeSelected(1)
+	case "enter":
+		model.settingUp = false
+		return model.serve(model.setup.recipe())
+	case "esc":
+		model.settingUp = false
+	}
+	return model
 }
 
 func (model Model) View() tea.View {
@@ -107,26 +134,37 @@ func (model Model) screen() string {
 		return fmt.Sprintf("I need a bigger window.\n%dx%d or more. This is %dx%d.",
 			minimumWidth, minimumHeight, model.width, model.height)
 	}
-	if model.awake {
-		return awakeScreen(model.caffeineLeft(), model.timeAwakeLeft())
+	if model.settingUp {
+		return setupScreen(model.setup, model.macStatus())
 	}
-	return asleepScreen(model.startError)
+	if model.awake {
+		return awakeScreen(model.lastVerdict, model.macStatus())
+	}
+	return asleepScreen(model.startError, model.macStatus())
+}
+
+func (model Model) macStatus() string {
+	if model.awake {
+		return fmt.Sprintf("Awake for %s    Caffeine %.0f mg", formatCountdown(model.timeAwakeLeft()), model.caffeineLeft())
+	}
+	return "The mac is asleep"
 }
 
 func (model Model) windowFits() bool {
 	return model.width >= minimumWidth && model.height >= minimumHeight
 }
 
-// serve gives the mac a perfect cup on top of the caffeine it has left. The
-// mac stays as it was when caffeinate does not start.
-func (model Model) serve() Model {
+// serve gives the mac a cup on top of the caffeine it has left. The mac
+// stays as it was when caffeinate does not start.
+func (model Model) serve(recipe judging.Recipe) Model {
 	if !model.awake {
 		model.startError = model.keepAwake.Start()
 		if model.startError != nil {
 			return model
 		}
 	}
-	model.measuredCaffeine = model.caffeineLeft() + caffeine.InDose(perfectDoseGrams, caffeine.NormalCoffee)
+	model.lastVerdict = judging.Judge(recipe)
+	model.measuredCaffeine = model.caffeineLeft() + model.lastVerdict.Caffeine
 	model.measuredAt = model.now()
 	model.awake = true
 	return model

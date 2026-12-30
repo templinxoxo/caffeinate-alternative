@@ -10,6 +10,17 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/templinxoxo/caffeinate-alternative/internal/app"
+	"github.com/templinxoxo/caffeinate-alternative/internal/catalog"
+)
+
+const (
+	space = tea.KeySpace
+	enter = tea.KeyEnter
+	esc   = tea.KeyEscape
+	up    = tea.KeyUp
+	down  = tea.KeyDown
+	left  = tea.KeyLeft
+	right = tea.KeyRight
 )
 
 func TestMacStartsAsleep(t *testing.T) {
@@ -55,22 +66,20 @@ func TestSecondCupAddsToTheCaffeineLeft(t *testing.T) {
 	}
 }
 
-func TestHoldingSpaceServesOneCup(t *testing.T) {
+func TestHoldingAKeyServesOneCup(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
-	session.serve()
-	session.now = session.now.Add(500 * time.Millisecond)
 	for range 100 {
-		session.serve()
-		session.now = session.now.Add(30 * time.Millisecond)
+		session.press(space)
 	}
-	session.assertShows("155 mg")
-	session.wait(time.Second)
-	session.serve()
-	session.assertShows("311 mg")
+	session.assertAsleep()
+	for range 100 {
+		session.press(enter)
+	}
+	session.assertShows("156 mg")
 }
 
 func TestNothingShowsBeforeTheWindowSizeIsKnown(t *testing.T) {
-	model := app.New(&fakeKeepAwake{}, time.Now, app.NormalSpeed)
+	model := app.New(loadCatalog(t), &fakeKeepAwake{}, time.Now, app.NormalSpeed)
 	if screen := model.View().Content; screen != "" {
 		t.Errorf("screen shows %q, want nothing", screen)
 	}
@@ -116,7 +125,14 @@ func TestSmallWindowAsksForABiggerOne(t *testing.T) {
 func TestEveryScreenFitsIn80x24(t *testing.T) {
 	session := startSession(t, app.NormalSpeed)
 	session.assertFits()
-	session.serve()
+	session.press(space)
+	for range 6 {
+		session.press(right, down)
+		session.assertFits()
+	}
+	session.press(enter)
+	session.assertFits()
+	session.press(space)
 	session.assertFits()
 }
 
@@ -148,6 +164,15 @@ func TestQuitKeys(t *testing.T) {
 	}
 }
 
+func loadCatalog(t *testing.T) catalog.Catalog {
+	t.Helper()
+	bundled, err := catalog.Load(catalog.BundledFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bundled
+}
+
 // fakeKeepAwake stands in for caffeinate.
 type fakeKeepAwake struct {
 	running    bool
@@ -176,7 +201,7 @@ type session struct {
 
 func startSession(t *testing.T, speed app.WearOffSpeed) *session {
 	session := &session{t: t, keepAwake: &fakeKeepAwake{}, now: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)}
-	session.model = app.New(session.keepAwake, func() time.Time { return session.now }, speed)
+	session.model = app.New(loadCatalog(t), session.keepAwake, func() time.Time { return session.now }, speed)
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return session
 }
@@ -187,7 +212,21 @@ func (session *session) send(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-func (session *session) serve() { session.send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}) }
+func (session *session) press(keys ...rune) {
+	for _, key := range keys {
+		session.send(tea.KeyPressMsg{Code: key})
+	}
+}
+
+// pressTimes presses one key again and again.
+func (session *session) pressTimes(times int, key rune) {
+	for range times {
+		session.press(key)
+	}
+}
+
+// serve serves the recipe that setup opens with.
+func (session *session) serve() { session.press(space, enter) }
 
 func (session *session) wait(elapsed time.Duration) {
 	session.now = session.now.Add(elapsed)
@@ -200,6 +239,16 @@ func (session *session) assertShows(texts ...string) {
 	for _, text := range texts {
 		if !strings.Contains(screen, text) {
 			session.t.Errorf("screen does not show %q:\n%s", text, screen)
+		}
+	}
+}
+
+func (session *session) assertDoesNotShow(texts ...string) {
+	session.t.Helper()
+	screen := session.model.View().Content
+	for _, text := range texts {
+		if strings.Contains(screen, text) {
+			session.t.Errorf("screen shows %q:\n%s", text, screen)
 		}
 	}
 }

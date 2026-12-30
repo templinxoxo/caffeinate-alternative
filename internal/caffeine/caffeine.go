@@ -21,11 +21,20 @@ const (
 const (
 	halfLife               = 30 * time.Minute
 	sleepsBelow Milligrams = 40
+
+	lossPerSourPoint = 0.005
+	largestSourLoss  = 0.2
 )
 
 // InDose returns the caffeine in a perfect brew of doseGrams of coffee.
 func InDose(doseGrams float64, caffeinePerGram MilligramsPerGram) Milligrams {
 	return Milligrams(doseGrams * float64(caffeinePerGram))
+}
+
+// LessSourness returns the caffeine left in a new brew with this many sour
+// points.
+func (level Milligrams) LessSourness(sourPoints float64) Milligrams {
+	return level * Milligrams(1-min(sourPoints*lossPerSourPoint, largestSourLoss))
 }
 
 // After returns the caffeine left once elapsed has passed.

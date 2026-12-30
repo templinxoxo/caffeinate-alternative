@@ -1,0 +1,23 @@
+# The numbers come from docs/coffee-rules.md. Change them there first.
+# A setting is written as on the grinder: "5.2" is number 5, second step.
+
+[[grinder]]
+name = "C40"
+suits = "nothing"
+steps_per_number = 1
+minimum = "1"
+maximum = "40"
+
+[[grinder]]
+name = "ZP6"
+suits = "clarity"
+steps_per_number = 10
+minimum = "0.1"
+maximum = "12.6"
+
+[[grinder]]
+name = "Ode 2"
+suits = "body"
+steps_per_number = 3
+minimum = "1"
+maximum = "11"

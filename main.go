@@ -11,6 +11,7 @@ import (
 
 	"github.com/templinxoxo/caffeinate-alternative/internal/app"
 	"github.com/templinxoxo/caffeinate-alternative/internal/caffeinate"
+	"github.com/templinxoxo/caffeinate-alternative/internal/catalog"
 )
 
 func main() {
@@ -30,9 +31,14 @@ func main() {
 }
 
 func play(wearOffSpeed app.WearOffSpeed) error {
+	menu, err := catalog.Load(catalog.BundledFiles)
+	if err != nil {
+		return err
+	}
+
 	keepAwake := &caffeinate.Process{}
 	defer keepAwake.Stop()
 
-	_, err := tea.NewProgram(app.New(keepAwake, app.WallClock, wearOffSpeed)).Run()
+	_, err = tea.NewProgram(app.New(menu, keepAwake, app.WallClock, wearOffSpeed)).Run()
 	return err
 }
